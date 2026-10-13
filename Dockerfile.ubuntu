@@ -3,7 +3,7 @@
 # 由 compose.yaml 统一构建，所有可配置项通过 build.args 传入
 # ============================================================
 
-FROM ghcr.io/yingquelou/ubuntu:24.04.5
+FROM ghcr.io/yingquelou/ubuntu:latest
 
 # ============================================================
 # 可配置参数
