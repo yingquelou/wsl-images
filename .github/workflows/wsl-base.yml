@@ -1,0 +1,75 @@
+name: wsl-base
+
+# WSL 发行版基础镜像（ghcr.io/yingquelou/wsl:<distro>）的构建与发布。
+# 仅手动触发：发布是写注册表的动作，何时覆盖 wsl:<distro> 由人决定。
+on:
+  workflow_dispatch:
+    inputs:
+      distro:
+        description: '发行版（对应 wsl-base/Dockerfile.<distro>）'
+        required: true
+        default: alpine
+        type: choice
+        options:
+          - alpine
+      base_image:
+        description: '底座镜像（留空=照 Dockerfile 里的默认值，即上游 alpine:latest）'
+        required: false
+        default: ''
+        type: string
+      platforms:
+        description: '目标平台'
+        required: true
+        default: linux/amd64
+        type: string
+      publish:
+        description: '推送到 GHCR（关闭时只构建，验证 Dockerfile 与底座可用）'
+        required: true
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: wsl-base-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check Dockerfile exists
+        run: |
+          file="wsl-base/Dockerfile.${{ inputs.distro }}"
+          test -f "$file" || { echo "没有 $file" >&2; exit 1; }
+          echo "FILE=$file" >> "$GITHUB_ENV"
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GHCR
+        if: ${{ inputs.publish }}
+        env:
+          GH_TOKEN: ${{ secrets.GHCR_TOKEN || secrets.GITHUB_TOKEN }}
+        run: printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+
+      - name: Build and push
+        uses: docker/build-push-action@v6
+        with:
+          # 上下文是 wsl-base/：Dockerfile 里的 ADD alpine.ico 依赖同目录的图标
+          context: wsl-base
+          file: ${{ env.FILE }}
+          platforms: ${{ inputs.platforms }}
+          push: ${{ inputs.publish }}
+          # 不保留 attestation，避免多出 unknown/unknown 平台条目
+          provenance: false
+          tags: ghcr.io/yingquelou/wsl:${{ inputs.distro }}
+          build-args: |
+            BASE_IMAGE=${{ inputs.base_image || 'ghcr.io/yingquelou/alpine:latest' }}
+            BASE_REF=${{ inputs.base_image || 'ghcr.io/yingquelou/alpine:latest' }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max

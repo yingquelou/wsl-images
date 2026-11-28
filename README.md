@@ -1,3 +1,30 @@
+# wsl-dockerd-rootfs
+
+本仓库负责 **WSL 场景下的镜像**，分三层，别混在一起：
+
+| 层 | 产物 | 位置 | 谁维护 |
+| --- | --- | --- | --- |
+| L1 WSL 发行版基础镜像 | `ghcr.io/yingquelou/wsl:<distro>` | `wsl-base/Dockerfile.<distro>` + `.github/workflows/wsl-base.yml` | 本仓库 |
+| L2 带 dockerd 的 rootfs | `ghcr.io/yingquelou/wsl-dockerd-rootfs:<distro>` | `Dockerfile.<distro>`（`FROM .../wsl:<distro>`） | 本仓库 |
+| L3 纯 OCI 分发基础镜像 | `ghcr.io/yingquelou/alpine:<suite>` 等 | [docker-images](https://github.com/yingquelou/docker-images) | 上游仓库 |
+
+L1 原先由 docker-images 构建（`wsl:alpine`）。它带 `wsl.conf` / 发行版图标等 WSL 专有定制，
+不属于「纯 Linux 分发基础镜像」的职责，因此移交到本仓库——WSL 的东西都在这一个仓库里，
+上游只负责与 WSL 无关的 OCI 基础镜像。
+
+L1 的发布是手动的，改完 `wsl-base/Dockerfile.<distro>` 后：
+
+```bash
+gh workflow run wsl-base.yml -f distro=alpine -f platforms=linux/amd64 -f publish=true
+```
+
+首次发布需要 wsl 包给本仓库 Actions 写权限（包的 Manage Actions access 里加 Write）。
+`publish=false` 只构建不推送，用来验证 Dockerfile 与上游底座是否可用。
+
+---
+
+## 双系统 rootfs 方案
+
 下面给出完整的双系统方案。目录结构如下：
 
 ```

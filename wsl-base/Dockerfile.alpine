@@ -1,0 +1,39 @@
+# syntax=docker/dockerfile:1
+#
+# WSL 发行版基础镜像（wsl:<distro>）。
+#
+# 职责边界：docker-images 只产纯 OCI 分发基础镜像（alpine:latest 之类）；WSL 相关的
+# 定制（wsl.conf、发行版图标、启动入口）属于 WSL 场景，在本仓库维护，作为 WSL 发行版
+# 镜像的公共底座（本仓库的 Dockerfile.alpine / Dockerfile.ubuntu 都基于它）。
+#
+# 底座由工作流通过 --build-arg BASE_IMAGE 传入，默认跟随上游 alpine:latest，
+# 不在这里写死具体版本——与上游“基础镜像负责版本”的分工保持一致。
+ARG BASE_IMAGE=ghcr.io/yingquelou/alpine:latest
+FROM ${BASE_IMAGE}
+
+# 只用于打标签，便于从镜像反查它对应的基础镜像
+ARG BASE_REF=""
+
+LABEL org.opencontainers.image.title="wsl-alpine" \
+      org.opencontainers.image.description="Alpine WSL distribution base image" \
+      org.opencontainers.image.source="https://github.com/yingquelou/wsl-dockerd-rootfs" \
+      org.opencontainers.image.base.name="${BASE_REF}"
+
+RUN cat > /etc/wsl.conf <<'EOF'
+[interop]
+enabled = false
+appendWindowsPath = false
+EOF
+
+RUN cat > /etc/wsl-distribution.conf <<'EOF'
+[oobe]
+defaultName = alpine
+
+[shortcut]
+icon = /usr/share/wsl/alpine.ico
+EOF
+
+ADD alpine.ico /usr/share/wsl/
+
+# What the container should run when it is started.
+ENTRYPOINT ["sh"]
