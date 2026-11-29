@@ -146,3 +146,12 @@ Dockerfile 内部只用 `ARG`，不硬编码源或路径；构建逻辑与参数
 包版本列表的卫生由 `gc.yml` 负责：从真实标签出发做可达性分析，删掉无标签、无引用的版本
 （判定逻辑用上游 `base-images/scripts/registry-gc.py` 的唯一实现）。每周一自动演练，
 要真删在 Actions 里勾 `apply`（需要 `GHCR_TOKEN`，工作流令牌没有 `delete:packages`）。
+
+新增一个发行版时，除 `wsl-base/Dockerfile.<distro>` 外还要给仓库 topics 补一条发行版名
+（如 `debian`）。topics 是整体覆盖语义，先读回再合并：
+
+```bash
+gh api repos/yingquelou/wsl-images/topics --jq '{names: .names}' > names.json
+# 在 names 里加 "debian" 后：
+gh api -X PUT repos/yingquelou/wsl-images/topics --input names.json
+```
