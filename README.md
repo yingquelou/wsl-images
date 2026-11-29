@@ -9,7 +9,7 @@
 | 包 | 内容 | 标签 | 底座 |
 | --- | --- | --- | --- |
 | `ghcr.io/yingquelou/wsl-dockerd-rootfs` | 装好 Docker 守护进程的完整 rootfs | 发行版名（`alpine` / `ubuntu`） | 本仓库的 `wsl:<distro>` |
-| `ghcr.io/yingquelou/wsl` | WSL 发行版基础镜像（`wsl.conf` + 图标，无 Docker） | 发行版名 | 上游 `docker-images` 的对应发行版 |
+| `ghcr.io/yingquelou/wsl` | WSL 发行版基础镜像（`wsl.conf` + 图标，无 Docker） | 发行版名 | 上游 `base-images` 的对应发行版 |
 
 `wsl:<distro>` 是从上游基础镜像派生的：底座镜像、套件、架构都由上游清单
 `base-images.json` 决定，本仓库不写死 `alpine:latest`。
@@ -125,13 +125,13 @@ mirrored 模式把 `::1` 包经 `loopback0` 投递后，Linux 内核 `ipv6_rcv()
 ```
 
 Dockerfile 内部只用 `ARG`，不硬编码源或路径；构建逻辑与参数细节见
-[`Dockerfile.ubuntu`](https://github.com/yingquelou/wsl-dockerd-rootfs/blob/master/Dockerfile.ubuntu)、
-[`Dockerfile.alpine`](https://github.com/yingquelou/wsl-dockerd-rootfs/blob/master/Dockerfile.alpine)
+[`Dockerfile.ubuntu`](https://github.com/yingquelou/wsl-images/blob/master/Dockerfile.ubuntu)、
+[`Dockerfile.alpine`](https://github.com/yingquelou/wsl-images/blob/master/Dockerfile.alpine)
 的注释。
 
 ## 维护者
 
-本仓库有两层产物，都从上游 `docker-images` 取底座：
+本仓库有两层产物，都从上游 `base-images` 取底座：
 
 - **L1 `wsl:<distro>`**：`wsl-base/Dockerfile.<distro>` + `.github/workflows/wsl-base.yml`，
   平台与底座由 `scripts/wsl-plan.py` 从 `base-images.json` 解析。
@@ -144,5 +144,5 @@ Dockerfile 内部只用 `ARG`，不硬编码源或路径；构建逻辑与参数
 - **L0 带 dockerd 的 rootfs**：`Dockerfile.<distro>` + `compose.yaml`，本地构建导出。
 
 包版本列表的卫生由 `gc.yml` 负责：从真实标签出发做可达性分析，删掉无标签、无引用的版本
-（判定逻辑用上游 `docker-images/scripts/registry-gc.py` 的唯一实现）。每周一自动演练，
+（判定逻辑用上游 `base-images/scripts/registry-gc.py` 的唯一实现）。每周一自动演练，
 要真删在 Actions 里勾 `apply`（需要 `GHCR_TOKEN`，工作流令牌没有 `delete:packages`）。

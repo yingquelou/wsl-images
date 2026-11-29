@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""从上游 docker-images 的清单解析「WSL 基础镜像」的构建计划。
+"""从上游 base-images 的清单解析「WSL 基础镜像」的构建计划。
 
-本仓库是 docker-images 的直接下游：底座版本、架构、平台串全部来自
+本仓库是 base-images 的直接下游：底座版本、架构、平台串全部来自
 `base-images.json`，不在仓库里写死 `alpine:latest` 这类东西——否则上游换套件时
 这里会悄悄落后一个版本。
 
