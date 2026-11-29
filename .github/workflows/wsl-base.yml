@@ -96,7 +96,12 @@ jobs:
             # 排查用：矩阵里所有条目的底座都换成指定镜像
             matrix=$(printf '%s' "$matrix" | python3 -c "import json,os,sys; d=json.load(sys.stdin); [i.update(base_image=os.environ['BASE_IMAGE']) for i in d['include']]; print(json.dumps(d, ensure_ascii=False))")
           fi
-          echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
+          # 多行 JSON 必须用 heredoc 写进 $GITHUB_OUTPUT，echo 单行写法会被拒
+          {
+            echo 'matrix<<MATRIX_EOF'
+            printf '%s\n' "$matrix"
+            echo 'MATRIX_EOF'
+          } >> "$GITHUB_OUTPUT"
           count=$(printf '%s' "$matrix" | python3 -c 'import json,sys;print(len(json.load(sys.stdin)["include"]))')
           echo "count=$count" >> "$GITHUB_OUTPUT"
 
