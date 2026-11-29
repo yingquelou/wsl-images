@@ -144,6 +144,8 @@ def main(argv):
             "base_image": target["image"],
             "arches": " ".join(arches),
             "platforms": " ".join(platforms),
+            # build-push-action 只认逗号分隔，人看的表格仍用空格
+            "platform_csv": ",".join(platforms),
             "dockerfile": "wsl-base/Dockerfile.%s" % distro,
             "tag": "ghcr.io/%s/wsl:%s" % (os.environ.get("IMAGE_OWNER", "yingquelou"), distro),
         })

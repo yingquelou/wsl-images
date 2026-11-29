@@ -131,7 +131,7 @@ jobs:
           # 上下文是 wsl-base/：Dockerfile 里的 ADD alpine.ico 依赖同目录的图标
           context: wsl-base
           file: ${{ matrix.dockerfile }}
-          platforms: ${{ matrix.platforms }}
+          platforms: ${{ matrix.platform_csv }}
           push: ${{ inputs.publish }}
           # 不保留 attestation，避免索引里多出 unknown/unknown 平台
           provenance: false
