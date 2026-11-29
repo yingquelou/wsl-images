@@ -69,10 +69,11 @@ jobs:
             echo "从 URL 取清单：$MANIFEST_URL"
             curl -fsSL "$MANIFEST_URL" -o "$out"
           else
-            # 上游是公开仓库，clone 即可，不需要跨仓库令牌
-            echo "clone 上游 docker-images 现场生成清单"
+            # 上游是公开仓库，clone 即可，不需要跨仓库令牌。
+            # --confirm 是给「大范围构建」的护栏：这里只要清单（全量目录），不构建，
+            # 但计划表本身超过阈值，所以显式确认。
             git clone --depth 1 https://github.com/yingquelou/docker-images "$RUNNER_TEMP/upstream"
-            ( cd "$RUNNER_TEMP/upstream" && python3 scripts/build-plan.py --manifest "$out" )
+            ( cd "$RUNNER_TEMP/upstream" && python3 scripts/build-plan.py --manifest "$out" --confirm )
           fi
           test -s "$out"
 
