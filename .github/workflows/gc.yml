@@ -1,0 +1,54 @@
+name: gc
+
+# 注册表回收：删掉「没有标签、也没被任何镜像引用」的版本。
+# 判定逻辑只有一份，在 docker-images 的 scripts/registry-gc.py（本仓库是它的下游）。
+
+on:
+  workflow_dispatch:
+    inputs:
+      apply:
+        description: '真的删除（不勾=只打印计划）'
+        type: boolean
+        default: false
+      min_age_hours:
+        description: '比这更新的版本先不动（给在飞的构建留窗口）'
+        type: string
+        default: '6'
+  schedule:
+    - cron: '13 4 * * 1'
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: gc
+  cancel-in-progress: false
+
+jobs:
+  sweep:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: yingquelou/docker-images
+          path: upstream
+          sparse-checkout: scripts
+
+      - name: Sweep
+        env:
+          # 删版本要 delete:packages，工作流令牌没有这个权限（会 404）。
+          # 配了 GHCR_TOKEN(PAT) 就真删；没配也能跑，只是 apply 会明确报错。
+          GH_TOKEN: ${{ secrets.GHCR_TOKEN || secrets.GITHUB_TOKEN }}
+          IMAGE_OWNER: ${{ github.repository_owner }}
+          APPLY: ${{ inputs.apply }}
+          MIN_AGE_HOURS: ${{ inputs.min_age_hours || '6' }}
+        run: |
+          set -euo pipefail
+          args=(--owner "$IMAGE_OWNER" --package wsl --min-age-hours "$MIN_AGE_HOURS")
+          if [ "$APPLY" = "true" ]; then args+=(--apply); fi
+          {
+            echo '```'
+            python3 upstream/scripts/registry-gc.py "${args[@]}"
+            echo '```'
+          } | tee -a "$GITHUB_STEP_SUMMARY" | sed -n '1,200p'

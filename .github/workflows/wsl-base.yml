@@ -1,26 +1,40 @@
 name: wsl-base
 
 # WSL 发行版基础镜像（ghcr.io/yingquelou/wsl:<distro>）的构建与发布。
+#
+# 本仓库是 docker-images 的直接下游：底座镜像与平台串从上游 base-images.json 解析
+# （scripts/wsl-plan.py），不在工作流里写死 alpine:latest——上游换套件时这里不会落后
+# 一个版本，也不会给已下线的底座打镜像。
+#
 # 仅手动触发：发布是写注册表的动作，何时覆盖 wsl:<distro> 由人决定。
+
 on:
   workflow_dispatch:
     inputs:
       distro:
-        description: '发行版（对应 wsl-base/Dockerfile.<distro>）'
-        required: true
-        default: alpine
-        type: choice
-        options:
-          - alpine
-      base_image:
-        description: '底座镜像（留空=照 Dockerfile 里的默认值，即上游 alpine:latest）'
+        description: '发行版（留空=仓库里已接管的全部，见 wsl-base/Dockerfile.*）'
         required: false
         default: ''
         type: string
-      platforms:
-        description: '目标平台'
-        required: true
-        default: linux/amd64
+      suite:
+        description: '套件/版本（留空=上游清单的 latest 别名）'
+        required: false
+        default: ''
+        type: string
+      arch:
+        description: '架构或平台串（留空=amd64,arm64；例：linux/amd64）'
+        required: false
+        default: ''
+        type: string
+      base_image:
+        description: '强制指定底座（仅排查用；留空=按清单解析）'
+        required: false
+        default: ''
+        type: string
+      manifest_url:
+        description: '直接给一份 base-images.json 的 URL（留空=现场用上游脚本生成）'
+        required: false
+        default: ''
         type: string
       publish:
         description: '推送到 GHCR（关闭时只构建，验证 Dockerfile 与底座可用）'
@@ -33,21 +47,69 @@ permissions:
   packages: write
 
 concurrency:
-  group: wsl-base-${{ github.ref }}
+  group: wsl-base
   cancel-in-progress: false
 
 jobs:
-  build:
+  plan:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+      count: ${{ steps.plan.outputs.count }}
     steps:
       - uses: actions/checkout@v4
 
-      - name: Check Dockerfile exists
+      - name: Fetch upstream manifest
+        env:
+          MANIFEST_URL: ${{ inputs.manifest_url }}
         run: |
-          file="wsl-base/Dockerfile.${{ inputs.distro }}"
-          test -f "$file" || { echo "没有 $file" >&2; exit 1; }
-          echo "FILE=$file" >> "$GITHUB_ENV"
+          set -euo pipefail
+          out="$RUNNER_TEMP/base-images.json"
+          if [ -n "$MANIFEST_URL" ]; then
+            echo "从 URL 取清单：$MANIFEST_URL"
+            curl -fsSL "$MANIFEST_URL" -o "$out"
+          else
+            # 上游是公开仓库，clone 即可，不需要跨仓库令牌
+            echo "clone 上游 docker-images 现场生成清单"
+            git clone --depth 1 https://github.com/yingquelou/docker-images "$RUNNER_TEMP/upstream"
+            ( cd "$RUNNER_TEMP/upstream" && python3 scripts/build-plan.py --manifest "$out" )
+          fi
+          test -s "$out"
+
+      - name: Resolve plan
+        id: plan
+        env:
+          DISTRO: ${{ inputs.distro }}
+          SUITE: ${{ inputs.suite }}
+          ARCH: ${{ inputs.arch }}
+          BASE_IMAGE: ${{ inputs.base_image }}
+        run: |
+          set -euo pipefail
+          args=(--manifest "$RUNNER_TEMP/base-images.json")
+          if [ -n "$DISTRO" ]; then args+=(--distro "$DISTRO"); fi
+          if [ -n "$SUITE" ]; then args+=(--suite "$SUITE"); fi
+          if [ -n "$ARCH" ]; then args+=(--arch "$ARCH"); fi
+          python3 scripts/wsl-plan.py "${args[@]}"
+          matrix=$(python3 scripts/wsl-plan.py "${args[@]}" --json)
+          if [ -n "$BASE_IMAGE" ]; then
+            # 排查用：矩阵里所有条目的底座都换成指定镜像
+            matrix=$(printf '%s' "$matrix" | python3 -c "import json,os,sys; d=json.load(sys.stdin); [i.update(base_image=os.environ['BASE_IMAGE']) for i in d['include']]; print(json.dumps(d, ensure_ascii=False))")
+          fi
+          echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
+          count=$(printf '%s' "$matrix" | python3 -c 'import json,sys;print(len(json.load(sys.stdin)["include"]))')
+          echo "count=$count" >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: plan
+    if: ${{ needs.plan.outputs.count != '0' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    name: wsl/${{ matrix.distro }}
+    steps:
+      - uses: actions/checkout@v4
 
       - uses: docker/setup-buildx-action@v3
 
@@ -62,14 +124,18 @@ jobs:
         with:
           # 上下文是 wsl-base/：Dockerfile 里的 ADD alpine.ico 依赖同目录的图标
           context: wsl-base
-          file: ${{ env.FILE }}
-          platforms: ${{ inputs.platforms }}
+          file: ${{ matrix.dockerfile }}
+          platforms: ${{ matrix.platforms }}
           push: ${{ inputs.publish }}
-          # 不保留 attestation，避免多出 unknown/unknown 平台条目
+          # 不保留 attestation，避免索引里多出 unknown/unknown 平台
           provenance: false
-          tags: ghcr.io/yingquelou/wsl:${{ inputs.distro }}
+          tags: ${{ matrix.tag }}
           build-args: |
-            BASE_IMAGE=${{ inputs.base_image || 'ghcr.io/yingquelou/alpine:latest' }}
-            BASE_REF=${{ inputs.base_image || 'ghcr.io/yingquelou/alpine:latest' }}
+            BASE_IMAGE=${{ matrix.base_image }}
+            BASE_REF=${{ matrix.base_image }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+      - name: Verify
+        if: ${{ inputs.publish }}
+        run: docker buildx imagetools inspect "${{ matrix.tag }}"

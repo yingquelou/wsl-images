@@ -12,14 +12,27 @@ L1 原先由 docker-images 构建（`wsl:alpine`）。它带 `wsl.conf` / 发行
 不属于「纯 Linux 分发基础镜像」的职责，因此移交到本仓库——WSL 的东西都在这一个仓库里，
 上游只负责与 WSL 无关的 OCI 基础镜像。
 
-L1 的发布是手动的，改完 `wsl-base/Dockerfile.<distro>` 后：
+本仓库是 docker-images 的**直接下游**：底座镜像不用手填，`scripts/wsl-plan.py` 从上游
+`base-images.json` 里解析（发行版的套件、架构、架构名→OCI 平台串都由上游给），所以上游
+换套件时这里不会悄悄落后一个版本，也不会给已经下线的底座打镜像。
 
 ```bash
-gh workflow run wsl-base.yml -f distro=alpine -f platforms=linux/amd64 -f publish=true
+# 看会构建什么（底座取自上游清单）
+python3 scripts/wsl-plan.py --manifest base-images.json
+
+# 发布：留空 distro 就是仓库里已接管的全部（wsl-base/Dockerfile.*）
+gh workflow run wsl-base.yml -f publish=true
+gh workflow run wsl-base.yml -f distro=alpine -f arch=linux/amd64 -f publish=true
 ```
 
+`publish=false` 只构建不推送，用来验证 Dockerfile 与底座是否可用；`base_image` 输入是
+排查用的强制覆盖，正常流程不要填。
+
 首次发布需要 wsl 包给本仓库 Actions 写权限（包的 Manage Actions access 里加 Write）。
-`publish=false` 只构建不推送，用来验证 Dockerfile 与上游底座是否可用。
+
+包版本列表的卫生由 `gc.yml` 负责：从真实标签出发做可达性分析，删掉无标签、无引用的
+版本（判定逻辑用上游 `docker-images/scripts/registry-gc.py` 的唯一实现）。每周一自动
+演练，要真删在 Actions 里勾 `apply`（需要 `GHCR_TOKEN`，工作流令牌没有 `delete:packages`）。
 
 ---
 
