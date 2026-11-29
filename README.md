@@ -1,8 +1,8 @@
 # WSL 用 Docker rootfs
 
-两套 WSL 发行版镜像：Ubuntu（systemd + Docker CE）与 Alpine（OpenRC + Docker），导入即可
-在 WSL 里跑 `docker`。另有对应的 WSL 基础镜像（只带 `wsl.conf` 与发行版图标，供本仓库
-和下游当底座）。
+按发行版提供 WSL 用的 Docker rootfs（systemd / OpenRC + Docker），导入即可在 WSL 里跑
+`docker`；当前覆盖 Ubuntu 与 Alpine。另有对应的 WSL 基础镜像（只带 `wsl.conf` 与发行版
+图标，供本仓库和下游当底座）。
 
 ## 镜像
 
@@ -112,7 +112,8 @@ mirrored 模式把 `::1` 包经 `loopback0` 投递后，Linux 内核 `ipv6_rcv()
 
 ## 自定义构建
 
-`compose.yaml` 一份配置构建两套 rootfs，所有可变项都在 `build.args` 里（YAML 锚点
+`compose.yaml` 一份配置构建各个发行版的 rootfs（当前 Ubuntu / Alpine 两个 service），
+所有可变项都在 `build.args` 里（YAML 锚点
 `x-common-args` 让两份共享通用参数）：`TZ`、`USERNAME` / `USER_UID` / `USER_GID` /
 `USER_PASSWORD` / `ROOT_PASSWORD`、`WSL_DEFAULT_USER`、`WSL_AUTOMOUNT_ENABLED` /
 `WSL_INTEROP_ENABLED`、`DOCKER_TCP_HOST` / `DOCKER_TCP_PORT`、`DOCKER_REGISTRY_MIRRORS`、
