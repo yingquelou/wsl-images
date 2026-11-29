@@ -147,11 +147,14 @@ Dockerfile 内部只用 `ARG`，不硬编码源或路径；构建逻辑与参数
 （判定逻辑用上游 `base-images/scripts/registry-gc.py` 的唯一实现）。每周一自动演练，
 要真删在 Actions 里勾 `apply`（需要 `GHCR_TOKEN`，工作流令牌没有 `delete:packages`）。
 
-新增一个发行版时，除 `wsl-base/Dockerfile.<distro>` 外还要给仓库 topics 补一条发行版名
-（如 `debian`）。topics 是整体覆盖语义，先读回再合并：
+新增一个发行版时（`Dockerfile.<distro>` 落地），topics 不用手改：发行版名由上游脚本
+从根目录的 `Dockerfile.*` 自动派生，跑一次对账即可：
 
 ```bash
-gh api repos/yingquelou/wsl-images/topics --jq '{names: .names}' > names.json
-# 在 names 里加 "debian" 后：
-gh api -X PUT repos/yingquelou/wsl-images/topics --input names.json
+python3 ../base-images/scripts/repo-topics.py --decl .github/topics.json
+python3 ../base-images/scripts/repo-topics.py --decl .github/topics.json --apply
 ```
+
+`.github/topics.json` 只声明固定项（`wsl` / `dockerd` / `systemd` 等）。别直接
+`gh api -X PUT .../topics`：那是整体覆盖语义，漏抄一项就丢 topic。三个仓库的定期对账在
+上游 `base-images/.github/workflows/topics.yml`，每周一盘一次，有差异只打 warning。

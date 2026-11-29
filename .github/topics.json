@@ -1,0 +1,18 @@
+{
+  "topics": [
+    "wsl",
+    "wsl2",
+    "windows-subsystem-for-linux",
+    "docker",
+    "dockerd",
+    "rootfs",
+    "container-images",
+    "oci",
+    "ghcr",
+    "systemd",
+    "openrc"
+  ],
+  "derive_dockerfiles": [
+    "Dockerfile.*"
+  ]
+}

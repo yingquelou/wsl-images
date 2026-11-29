@@ -6,3 +6,4 @@
 *.md        text eol=lf
 Dockerfile* text eol=lf
 *.ico       binary
+*.json      text eol=lf
