@@ -119,10 +119,13 @@ jobs:
 
       - uses: docker/setup-buildx-action@v3
 
+      # 发布必须用 Actions 内置的 GITHUB_TOKEN：GHCR 只在「用 Actions token 推送」时把包
+      # 关联到发起 workflow 的仓库。之前优先用 GHCR_TOKEN(PAT)，包就一直挂在首次创建它的
+      # docker-images 上（仓库页 Packages 仍显示 wsl）。PAT 只用于删包版本（gc.yml）。
       - name: Log in to GHCR
         if: ${{ inputs.publish }}
         env:
-          GH_TOKEN: ${{ secrets.GHCR_TOKEN || secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
 
       - name: Build and push
